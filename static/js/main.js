@@ -200,6 +200,13 @@ async function onPointsRetimed(count) {
   setStatus(`${count} point(s) retimed.`);
 }
 
+async function onMeasurementDeleted(measurement) {
+  if (State.measurements.includes(measurement)) State.toggleMeasurement(measurement);
+  await FilterBuilder.render(applyQuery);
+  await applyQuery();
+  setStatus("Measurement deleted.");
+}
+
 async function onOdsImported(result) {
   // The imported file may target a different bucket than the one currently
   // shown - only refresh if it's relevant, otherwise just report the count.
@@ -271,6 +278,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     (retagInfo) => EditConfirmModal.openRetag(retagInfo),
   );
   DeleteConfirmModal.init(applyQuery);
+  DeleteMeasurementModal.init(onMeasurementDeleted);
   EditConfirmModal.init(onPointSaved);
   AddPointModal.init(onPointAdded);
   AddValueModal.init(onValueAdded);

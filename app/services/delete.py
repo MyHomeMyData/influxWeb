@@ -1,6 +1,12 @@
 from influxdb_client import InfluxDBClient
 
-from app.models.jobs import DeleteSelectedExecuteResponse, DeleteSelectedPreviewResponse, PointRef
+from app.models.jobs import (
+    DeleteMeasurementExecuteResponse,
+    DeleteMeasurementPreviewResponse,
+    DeleteSelectedExecuteResponse,
+    DeleteSelectedPreviewResponse,
+    PointRef,
+)
 from app.utils.confirm_token import make_confirm_token, verify_confirm_token
 from app.utils.flux import series_predicate
 from app.utils.time import ns_to_rfc3339, rfc3339_to_ns
@@ -50,3 +56,41 @@ def execute_delete_selected(
         )
 
     return DeleteSelectedExecuteResponse(status="deleted", deleted_count=len(points))
+
+
+MEASUREMENTS_DELETE_START = "1970-01-01T00:00:00Z"
+MEASUREMENTS_DELETE_STOP = "2262-04-11T23:47:16Z"
+
+
+def preview_delete_measurement(bucket: str, measurement: str) -> DeleteMeasurementPreviewResponse:
+    payload = {"bucket": bucket, "measurement": measurement}
+    confirm_token = make_confirm_token(payload)
+    return DeleteMeasurementPreviewResponse(matched_count=1, confirm_token=confirm_token)
+
+
+def execute_delete_measurement(
+    client: InfluxDBClient,
+    org: str,
+    bucket: str,
+    measurement: str,
+    confirm_token: str,
+) -> DeleteMeasurementExecuteResponse:
+    delete_api = client.delete_api()
+    start_year = 1970
+    while start_year < 2263:
+        stop_year = min(start_year + 10, 2263)
+        start = f"{start_year}-01-01T00:00:00Z"
+        stop = (
+            MEASUREMENTS_DELETE_STOP
+            if stop_year == 2263
+            else f"{stop_year}-01-01T00:00:00Z"
+        )
+        delete_api.delete(
+            start=start,
+            stop=stop,
+            predicate=series_predicate(measurement, {}),
+            bucket=bucket,
+            org=org,
+        )
+        start_year = stop_year
+    return DeleteMeasurementExecuteResponse(status="deleted", deleted_count=1)

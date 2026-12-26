@@ -12,4 +12,5 @@ def get_influx_client() -> InfluxDBClient:
         url=settings.influx_url,
         token=settings.influx_token,
         org=settings.influx_org,
+        timeout=120_000,
     )

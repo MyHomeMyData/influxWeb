@@ -49,6 +49,18 @@ const Api = {
     return Api._post("/api/delete/points/execute", { points, confirm_token: confirmToken });
   },
 
+  async previewDeleteMeasurement(bucket, measurement) {
+    return Api._post("/api/delete/measurement/preview", { bucket, measurement });
+  },
+
+  async executeDeleteMeasurement(bucket, measurement, confirmToken) {
+    return Api._post("/api/delete/measurement/execute", {
+      bucket,
+      measurement,
+      confirm_token: confirmToken,
+    });
+  },
+
   async writePoint(point) {
     return Api._json(
       await fetch("/api/points", {

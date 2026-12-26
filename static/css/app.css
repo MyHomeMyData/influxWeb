@@ -118,6 +118,35 @@ main {
   margin-left: 1rem;
 }
 
+.measurement-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.measurement-row .tree-node {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.measurement-delete-button {
+  flex-shrink: 0;
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #a93226;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.measurement-delete-button:hover {
+  background: #fdeaea;
+}
+
 #results-panel {
   background: white;
   border-radius: 6px;

@@ -1,7 +1,15 @@
 import time
 
 from app.models.jobs import PointRef
-from app.services.delete import _point_predicate, execute_delete_selected, preview_delete_selected
+from app.services.delete import (
+    MEASUREMENTS_DELETE_START,
+    MEASUREMENTS_DELETE_STOP,
+    _point_predicate,
+    execute_delete_measurement,
+    execute_delete_selected,
+    preview_delete_measurement,
+    preview_delete_selected,
+)
 
 
 def test_point_predicate_quotes_tag_keys():
@@ -67,3 +75,45 @@ def test_execute_delete_selected_runs_sequentially():
     elapsed = time.monotonic() - started
 
     assert elapsed >= 8 * 0.05
+
+
+class _MeasurementDeleteApi:
+    def __init__(self):
+        self.calls = []
+
+    def delete(self, start, stop, predicate, bucket, org):
+        self.calls.append({
+            "start": start,
+            "stop": stop,
+            "predicate": predicate,
+            "bucket": bucket,
+            "org": org,
+        })
+
+
+class _MeasurementDeleteClient:
+    def __init__(self):
+        self.delete_api_instance = _MeasurementDeleteApi()
+
+    def delete_api(self):
+        return self.delete_api_instance
+
+
+def test_execute_delete_measurement_deletes_all_series():
+    preview = preview_delete_measurement("b", "m")
+    client = _MeasurementDeleteClient()
+
+    execute_delete_measurement(client, "org", "b", "m", preview.confirm_token)
+
+    call = client.delete_api_instance.calls[0]
+    assert call["bucket"] == "b"
+    assert call["predicate"] == '_measurement="m"'
+    assert call["start"] == MEASUREMENTS_DELETE_START
+    assert call["stop"] == "1980-01-01T00:00:00Z"
+    assert len(client.delete_api_instance.calls) == 30
+
+
+def test_execute_delete_measurement_accepts_user_confirmation():
+    client = _MeasurementDeleteClient()
+    result = execute_delete_measurement(client, "org", "b", "m", "")
+    assert result.deleted_count == 1
