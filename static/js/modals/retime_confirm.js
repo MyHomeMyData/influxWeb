@@ -42,49 +42,49 @@ const RetimeConfirmModal = {
     this.preview = null;
     this.confirmButton.disabled = true;
     this.overlay.classList.add("open");
-    this.body.innerHTML = "<p>Loading preview...</p>";
+    this.body.replaceChildren(el("p", "", "Loading preview..."));
 
     try {
       this.preview = await Api.previewRetime(points);
       this._renderPreview();
       this.confirmButton.disabled = this.preview.matched_count === 0;
     } catch (error) {
-      this.body.innerHTML = `<p class="status-line error">Preview failed: ${error.message}</p>`;
+      this.body.replaceChildren(el("p", "status-line error", `Preview failed: ${error.message}`));
     }
   },
 
   _renderPreview() {
     if (this.preview.matched_count === 0) {
-      this.body.innerHTML = "<p>Nothing to retime.</p>";
+      this.body.replaceChildren(el("p", "", "Nothing to retime."));
       return;
     }
 
-    const rows = this.points
-      .map((point) => {
-        const tagsText = Object.entries(point.tags)
-          .map(([k, v]) => `${k}=${v}`)
-          .join(", ");
-        const fieldsText = Object.entries(point.fields)
-          .map(([k, entry]) => `${k}=${entry.value}`)
-          .join(", ");
-        return `<tr><td>${point.measurement}</td><td>${tagsText}</td><td>${fieldsText}</td><td>${point.old_time} &rarr; ${point.new_time}</td></tr>`;
-      })
-      .join("");
+    const rows = this.points.map((point) => [
+      point.measurement,
+      Object.entries(point.tags)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", "),
+      Object.entries(point.fields)
+        .map(([k, entry]) => `${k}=${entry.value}`)
+        .join(", "),
+      `${point.old_time} \u2192 ${point.new_time}`,
+    ]);
 
-    const suspicious = this.points.some((point) => hasSuspiciousSubMillisecondChange(point.old_time, point.new_time));
-    const warning = suspicious
-      ? `<p class="status-line truncated">One or more new times add sub-millisecond precision that
-         wasn't there before - double-check this wasn't an accidental edit of the trailing digits.</p>`
-      : "";
-
-    this.body.innerHTML = `
-      ${warning}
-      <p><strong>${this.preview.matched_count}</strong> point(s) will be retimed.</p>
-      <table class="preview-table">
-        <thead><tr><th>Measurement</th><th>Tags</th><th>Fields</th><th>Old time &rarr; New time</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    `;
+    this.body.replaceChildren();
+    if (this.points.some((point) => hasSuspiciousSubMillisecondChange(point.old_time, point.new_time))) {
+      this.body.append(
+        el(
+          "p",
+          "status-line truncated",
+          "One or more new times add sub-millisecond precision that wasn't there before - " +
+            "double-check this wasn't an accidental edit of the trailing digits."
+        )
+      );
+    }
+    this.body.append(
+      el("p", "", el("strong", "", this.preview.matched_count), " point(s) will be retimed."),
+      previewTable(["Measurement", "Tags", "Fields", "Old time \u2192 New time"], rows)
+    );
   },
 
   _cancel() {
@@ -99,7 +99,7 @@ const RetimeConfirmModal = {
   async _confirm() {
     if (!this.preview || this.preview.matched_count === 0) return;
     this.confirmButton.disabled = true;
-    this.body.innerHTML += "<p>Retiming...</p>";
+    this.body.append(el("p", "", "Retiming..."));
 
     try {
       await Api.executeRetime(this.points, this.preview.confirm_token);
@@ -107,7 +107,7 @@ const RetimeConfirmModal = {
       this.onRetimed(this.preview.matched_count);
     } catch (error) {
       this.onCancelled?.();
-      this.body.innerHTML += `<p class="status-line error">Retime failed: ${error.message}</p>`;
+      this.body.append(el("p", "status-line error", `Retime failed: ${error.message}`));
       this.confirmButton.disabled = false;
     }
   },

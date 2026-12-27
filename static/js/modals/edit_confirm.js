@@ -34,20 +34,36 @@ const EditConfirmModal = {
     const tagsText = Object.entries(this.row.tags)
       .map(([k, v]) => `${k}=${v}`)
       .join(", ");
-    this.body.innerHTML = `
-      <p><strong>${this.row.measurement}</strong> (${tagsText}) - field <strong>${this.row.field}</strong> at ${this.row.time}</p>
-      <p>Old value: <code>${this.oldValue}</code> &rarr; New value: <code>${this.newValue}</code></p>
-    `;
+    this.body.replaceChildren(
+      el(
+        "p",
+        "",
+        el("strong", "", this.row.measurement),
+        ` (${tagsText}) - field `,
+        el("strong", "", this.row.field),
+        ` at ${this.row.time}`
+      ),
+      el("p", "", "Old value: ", el("code", "", this.oldValue), " \u2192 New value: ", el("code", "", this.newValue))
+    );
   },
 
   _renderRetag() {
     const { measurement, oldTags, tagKey, oldTagValue, newTagValue, time } = this.retagInfo;
     const tagsText = Object.entries(oldTags).map(([k, v]) => `${k}=${v}`).join(", ");
-    this.body.innerHTML = `
-      <p><strong>${measurement}</strong> (${tagsText}) at ${time}</p>
-      <p>Tag <strong>${tagKey}</strong>: <code>${oldTagValue}</code> &rarr; <code>${newTagValue}</code></p>
-      <p>A new point with the updated tag will be written; the old one will be deleted.</p>
-    `;
+    this.body.replaceChildren(
+      el("p", "", el("strong", "", measurement), ` (${tagsText}) at ${time}`),
+      el(
+        "p",
+        "",
+        "Tag ",
+        el("strong", "", tagKey),
+        ": ",
+        el("code", "", oldTagValue),
+        " \u2192 ",
+        el("code", "", newTagValue)
+      ),
+      el("p", "", "A new point with the updated tag will be written; the old one will be deleted.")
+    );
   },
 
   _cancel() {
@@ -63,7 +79,7 @@ const EditConfirmModal = {
 
   async _confirm() {
     this.confirmButton.disabled = true;
-    this.body.innerHTML += "<p>Saving...</p>";
+    this.body.append(el("p", "", "Saving..."));
     if (this.mode === "retag") {
       await this._confirmRetag();
     } else {
@@ -88,7 +104,7 @@ const EditConfirmModal = {
       this.onSaved();
     } catch (error) {
       this.cell.restoreOldValue();
-      this.body.innerHTML += `<p class="status-line error">Save failed: ${error.message}</p>`;
+      this.body.append(el("p", "status-line error", `Save failed: ${error.message}`));
       setTimeout(() => this.close(), 1500);
     }
   },
@@ -108,7 +124,7 @@ const EditConfirmModal = {
       this.onSaved();
     } catch (error) {
       this.cell.restoreOldValue();
-      this.body.innerHTML += `<p class="status-line error">Save failed: ${error.message}</p>`;
+      this.body.append(el("p", "status-line error", `Save failed: ${error.message}`));
       setTimeout(() => this.close(), 1500);
     }
   },

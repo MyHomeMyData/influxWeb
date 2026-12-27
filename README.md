@@ -223,6 +223,14 @@ uvicorn only listens on `127.0.0.1` unless `--host 0.0.0.0` is passed explicitly
 
 ## Changelog
 
+### 0.3.3 (2026-12-27)
+
+(MyHomeMyData) Fixed HTML injection in the Delete, Edit, Retime, and Import ODS
+dialogs: measurement names, tags, field names, values, and error messages were
+inserted into the page as HTML, so markup contained in stored data or in an imported
+ODS file was interpreted by the browser (including any script in it). These dialogs
+now show such content literally as text.
+
 ### 0.3.2 (2026-09-02)
 
 (MyHomeMyData) Fixed a bug in `INFLUXWEB_MODE=iobroker` field-based storage: points

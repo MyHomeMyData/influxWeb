@@ -18,7 +18,7 @@ const ImportOdsModal = {
     this.fileInput.value = "";
     this.confirmButton.disabled = true;
     this.cancelButton.textContent = "Cancel";
-    this.body.innerHTML = "<p>Choose an ODS file exported from this app.</p>";
+    this.body.replaceChildren(el("p", "", "Choose an ODS file exported from this app."));
     this.overlay.classList.add("open");
   },
 
@@ -31,72 +31,81 @@ const ImportOdsModal = {
     this.preview = null;
     this.confirmButton.disabled = true;
     if (!this.file) {
-      this.body.innerHTML = "<p>Choose an ODS file exported from this app.</p>";
+      this.body.replaceChildren(el("p", "", "Choose an ODS file exported from this app."));
       return;
     }
 
-    this.body.innerHTML = "<p>Reading file...</p>";
+    this.body.replaceChildren(el("p", "", "Reading file..."));
     try {
       this.preview = await Api.importOds(this.file, true);
       this._renderPreview();
       this.confirmButton.disabled = this.preview.valid_rows === 0;
     } catch (error) {
-      this.body.innerHTML = `<p class="status-line error">Could not read this file: ${error.message}</p>`;
+      this.body.replaceChildren(el("p", "status-line error", `Could not read this file: ${error.message}`));
     }
   },
 
   _renderPreview() {
     const preview = this.preview;
-    const bucketWarning =
-      State.bucket && !preview.buckets.includes(State.bucket)
-        ? `<p class="status-line error">This will import into bucket(s)
-           ${preview.buckets.join(", ") || "(none)"} - as recorded in the file's
-           "bucket" column - not into the currently selected bucket
-           "${State.bucket}". Edit the file's "bucket" column first if that's
-           not what you want.</p>`
-        : "";
+    this.body.replaceChildren();
 
-    const sampleRows = preview.sample
-      .map((point) => {
-        const tagsText = Object.entries(point.tags)
-          .map(([k, v]) => `${k}=${v}`)
-          .join(", ");
-        return `<tr><td>${point.bucket}</td><td>${point.measurement}</td><td>${tagsText}</td><td>${point.field}</td><td>${point.value}</td><td>${point.value_type}</td><td>${point.time}</td></tr>`;
-      })
-      .join("");
-    const sampleNote =
-      preview.valid_rows > preview.sample.length
-        ? `<p class="status-line">Showing the first ${preview.sample.length} of ${preview.valid_rows} valid row(s).</p>`
-        : "";
+    if (State.bucket && !preview.buckets.includes(State.bucket)) {
+      this.body.append(
+        el(
+          "p",
+          "status-line error",
+          `This will import into bucket(s) ${preview.buckets.join(", ") || "(none)"} - as recorded in ` +
+            `the file's "bucket" column - not into the currently selected bucket "${State.bucket}". ` +
+            `Edit the file's "bucket" column first if that's not what you want.`
+        )
+      );
+    }
 
-    const errorRows = preview.errors
-      .map((error) => `<tr><td>${error.row_number}</td><td>${error.reason}</td></tr>`)
-      .join("");
-    const errorsSection =
-      preview.errors.length > 0
-        ? `<p class="status-line error">${preview.errors.length} row(s) will be skipped:</p>
-           <table class="preview-table">
-             <thead><tr><th>Row</th><th>Reason</th></tr></thead>
-             <tbody>${errorRows}</tbody>
-           </table>`
-        : "";
+    const sampleRows = preview.sample.map((point) => [
+      point.bucket,
+      point.measurement,
+      Object.entries(point.tags)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", "),
+      point.field,
+      point.value,
+      point.value_type,
+      point.time,
+    ]);
+    this.body.append(
+      el(
+        "p",
+        "",
+        el("strong", "", preview.valid_rows),
+        ` of ${preview.total_rows} row(s) are valid and will be written.`
+      ),
+      previewTable(["Bucket", "Measurement", "Tags", "Field", "Value", "Type", "Time"], sampleRows)
+    );
 
-    this.body.innerHTML = `
-      ${bucketWarning}
-      <p><strong>${preview.valid_rows}</strong> of ${preview.total_rows} row(s) are valid and will be written.</p>
-      <table class="preview-table">
-        <thead><tr><th>Bucket</th><th>Measurement</th><th>Tags</th><th>Field</th><th>Value</th><th>Type</th><th>Time</th></tr></thead>
-        <tbody>${sampleRows}</tbody>
-      </table>
-      ${sampleNote}
-      ${errorsSection}
-    `;
+    if (preview.valid_rows > preview.sample.length) {
+      this.body.append(
+        el("p", "status-line", `Showing the first ${preview.sample.length} of ${preview.valid_rows} valid row(s).`)
+      );
+    }
+    if (preview.errors.length > 0) {
+      this.body.append(
+        el("p", "status-line error", `${preview.errors.length} row(s) will be skipped:`),
+        this._errorTable(preview.errors)
+      );
+    }
+  },
+
+  _errorTable(errors) {
+    return previewTable(
+      ["Row", "Reason"],
+      errors.map((error) => [error.row_number, error.reason])
+    );
   },
 
   async _confirm() {
     if (!this.file || !this.preview || this.preview.valid_rows === 0) return;
     this.confirmButton.disabled = true;
-    this.body.innerHTML += "<p>Importing...</p>";
+    this.body.append(el("p", "", "Importing..."));
 
     try {
       const result = await Api.importOds(this.file, false);
@@ -107,22 +116,16 @@ const ImportOdsModal = {
         this.close();
       }
     } catch (error) {
-      this.body.innerHTML += `<p class="status-line error">Import failed: ${error.message}</p>`;
+      this.body.append(el("p", "status-line error", `Import failed: ${error.message}`));
       this.confirmButton.disabled = false;
     }
   },
 
   _renderResult(result) {
-    const errorRows = result.errors
-      .map((error) => `<tr><td>${error.row_number}</td><td>${error.reason}</td></tr>`)
-      .join("");
     this.cancelButton.textContent = "Close";
-    this.body.innerHTML = `
-      <p>${result.written_count} point(s) imported, ${result.errors.length} row(s) skipped:</p>
-      <table class="preview-table">
-        <thead><tr><th>Row</th><th>Reason</th></tr></thead>
-        <tbody>${errorRows}</tbody>
-      </table>
-    `;
+    this.body.replaceChildren(
+      el("p", "", `${result.written_count} point(s) imported, ${result.errors.length} row(s) skipped:`),
+      this._errorTable(result.errors)
+    );
   },
 };

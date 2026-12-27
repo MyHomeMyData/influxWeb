@@ -15,7 +15,7 @@ const DeleteConfirmModal = {
     this.preview = null;
     this.confirmButton.disabled = true;
     this.overlay.classList.add("open");
-    this.body.innerHTML = "<p>Loading preview...</p>";
+    this.body.replaceChildren(el("p", "", "Loading preview..."));
 
     try {
       const selectedRows = ResultsTable.getSelectedRows();
@@ -40,7 +40,7 @@ const DeleteConfirmModal = {
       this._renderPreview();
       this.confirmButton.disabled = this.preview.matched_count === 0;
     } catch (error) {
-      this.body.innerHTML = `<p class="status-line">Preview failed: ${error.message}</p>`;
+      this.body.replaceChildren(el("p", "status-line", `Preview failed: ${error.message}`));
     }
   },
 
@@ -51,42 +51,44 @@ const DeleteConfirmModal = {
   _renderPreview() {
     const preview = this.preview;
     if (preview.matched_count === 0) {
-      this.body.innerHTML = "<p>Nothing matches - nothing to delete.</p>";
+      this.body.replaceChildren(el("p", "", "Nothing matches - nothing to delete."));
       return;
     }
 
-    const rows = this.displayRows
-      .map(
-        (point) =>
-          `<tr><td>${point.measurement}</td><td>${Object.entries(point.tags)
-            .map(([k, v]) => `${k}=${v}`)
-            .join(", ")}</td><td>${point.field}</td><td>${point.value}</td><td>${point.time}</td></tr>`
-      )
-      .join("");
+    const rows = this.displayRows.map((point) => [
+      point.measurement,
+      Object.entries(point.tags)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(", "),
+      point.field,
+      point.value,
+      point.time,
+    ]);
 
-    this.body.innerHTML = `
-      <p><strong>${preview.matched_count}</strong> point(s) will be permanently deleted.</p>
-      <p class="status-line">Note: deleting a point removes all fields recorded at that exact
-        timestamp for its series, not just the field shown below.</p>
-      <table class="preview-table">
-        <thead><tr><th>Measurement</th><th>Tags</th><th>Field</th><th>Value</th><th>Time</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-    `;
+    this.body.replaceChildren(
+      el("p", "", el("strong", "", preview.matched_count), " point(s) will be permanently deleted."),
+      el(
+        "p",
+        "status-line",
+        "Note: deleting a point removes all fields recorded at that exact " +
+          "timestamp for its series, not just the field shown below."
+      ),
+      previewTable(["Measurement", "Tags", "Field", "Value", "Time"], rows)
+    );
   },
 
   async _confirm() {
     if (!this.preview || this.preview.matched_count === 0) return;
     this.confirmButton.disabled = true;
-    this.body.innerHTML += "<p>Deleting...</p>";
+    this.body.append(el("p", "", "Deleting..."));
 
     try {
       await Api.executeDeleteSelected(this.points, this.preview.confirm_token);
-      this.body.innerHTML = "<p>Deleted successfully.</p>";
+      this.body.replaceChildren(el("p", "", "Deleted successfully."));
       this.onDeleted();
       setTimeout(() => this.close(), 800);
     } catch (error) {
-      this.body.innerHTML += `<p class="status-line">Delete failed: ${error.message}</p>`;
+      this.body.append(el("p", "status-line", `Delete failed: ${error.message}`));
       this.confirmButton.disabled = false;
     }
   },
