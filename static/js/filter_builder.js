@@ -79,11 +79,25 @@ const FilterBuilder = {
   _buildMeasurementNode(measurement) {
     const wrapper = document.createElement("div");
 
+    const row = document.createElement("div");
+    row.className = "measurement-row";
+
     const node = document.createElement("div");
     node.className = "tree-node";
     node.dataset.label = measurement.toLowerCase();
     node.textContent = measurement;
     if (State.isMeasurementSelected(measurement)) node.classList.add("selected");
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "measurement-delete-button";
+    deleteButton.title = `Delete whole measurement "${measurement}"`;
+    deleteButton.setAttribute("aria-label", deleteButton.title);
+    deleteButton.textContent = "\u00d7";
+    deleteButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      DeleteMeasurementModal.open(measurement);
+    });
 
     const children = document.createElement("div");
     children.className = "tree-children";
@@ -99,7 +113,9 @@ const FilterBuilder = {
       }
     });
 
-    wrapper.appendChild(node);
+    row.appendChild(node);
+    row.appendChild(deleteButton);
+    wrapper.appendChild(row);
     wrapper.appendChild(children);
     return { wrapper, node };
   },
@@ -183,6 +199,8 @@ const FilterBuilder = {
       // selection always stays reachable (e.g. to deselect it again).
       const matches = !term || node.dataset.label.includes(term) || node.classList.contains("selected");
       node.style.display = matches ? "" : "none";
+      const measurementRow = node.closest(".measurement-row");
+      if (measurementRow) measurementRow.style.display = matches ? "" : "none";
     }
   },
 

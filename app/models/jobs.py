@@ -28,3 +28,24 @@ class DeleteSelectedExecuteRequest(BaseModel):
 class DeleteSelectedExecuteResponse(BaseModel):
     status: str
     deleted_count: int
+
+
+class DeleteMeasurementPreviewRequest(BaseModel):
+    bucket: str
+    measurement: str
+
+
+class DeleteMeasurementPreviewResponse(BaseModel):
+    matched_count: int
+    confirm_token: str
+
+
+class DeleteMeasurementExecuteRequest(BaseModel):
+    bucket: str
+    measurement: str
+    confirm_token: str
+
+
+class DeleteMeasurementExecuteResponse(BaseModel):
+    status: str
+    deleted_count: int
